@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build-ios:
     name: Build iOS App & IPA
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 45
 
     steps:
@@ -38,10 +38,15 @@ jobs:
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
 
+      - name: Detect Xcode version
+        run: echo "XCODE_VERSION=$(xcodebuild -version | xargs | tr ' ' '-')" >> "$GITHUB_ENV"
+
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
+          prefix-key: v1-rust-ios
+          key: ${{ env.XCODE_VERSION }}
 
       - name: Install npm dependencies
         run: npm ci
@@ -54,18 +59,20 @@ jobs:
           echo "=== Xcode version ==="
           xcodebuild -version
           
-          which xcodegen || brew install xcodegen
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           
           # Make sure node, npm, cargo, and rustc are in standard paths for Xcode script phases
           sudo mkdir -p /usr/local/bin
-          sudo ln -sf $(which node) /usr/local/bin/node || true
-          sudo ln -sf $(which npm) /usr/local/bin/npm || true
-          sudo ln -sf $(which cargo) /usr/local/bin/cargo || true
-          sudo ln -sf $(which rustc) /usr/local/bin/rustc || true
-          sudo ln -sf $(which xcodegen) /usr/local/bin/xcodegen || true
-          
+          for bin in node npm cargo rustc xcodegen; do
+            BIN_PATH="$(which "$bin" 2>/dev/null || true)"
+            if [ -n "$BIN_PATH" ] && [ "$BIN_PATH" != "/usr/local/bin/$bin" ]; then
+              sudo ln -sf "$BIN_PATH" "/usr/local/bin/$bin" || true
+            fi
+          done
+
           # Ensure subshells inherit Homebrew and Cargo bin paths
           echo "/opt/homebrew/bin" | sudo tee -a /etc/paths >/dev/null || true
+          echo "/usr/local/bin" | sudo tee -a /etc/paths >/dev/null || true
           echo "$HOME/.cargo/bin" | sudo tee -a /etc/paths >/dev/null || true
 
       - name: Initialize and regenerate iOS project

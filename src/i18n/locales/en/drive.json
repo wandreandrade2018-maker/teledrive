@@ -34,7 +34,8 @@
   },
   "dropOverlay": {
     "title": "Drop files to upload to My Drive",
-    "description": "Release to begin uploading immediately"
+    "description": "Release to begin uploading immediately",
+    "titleWithFolders": "Drop files or folders to upload"
   },
   "offlineBanner": "You are currently offline. Some features may be unavailable.",
   "shortcuts": {
@@ -84,11 +85,17 @@
     "queued": "Queued",
     "uploading": "Uploading...",
     "retry": "Retry upload",
-    "remove": "Remove"
+    "remove": "Remove",
+    "retryAllFailed": "Retry failed ({{count}})"
   },
   "backup": {
     "scanning": "Scanning folders…",
-    "phase": { "connecting": "Connecting to Telegram…", "scanning": "Scanning folders…", "comparing": "Checking for changes…", "saving": "Saving the backup catalog…" },
+    "phase": {
+      "connecting": "Connecting to Telegram…",
+      "scanning": "Scanning folders…",
+      "comparing": "Checking for changes…",
+      "saving": "Saving the backup catalog…"
+    },
     "comparingProgress": "{{processed}} of {{total}} files checked",
     "catalogRetry": "Telegram asked to wait · {{remaining}} until the next catalog attempt",
     "fileTransfer": "Current file: {{percent}}% sent",
@@ -145,6 +152,11 @@
     "done": "Downloaded",
     "cancelled": "Cancelled",
     "failedStatus": "Failed",
-    "retry": "Retry download"
+    "retry": "Retry download",
+    "androidBatteryHint": "Enable unrestricted battery so transfers keep running when minimized",
+    "androidAllow": "Allow",
+    "batchActive": "Uploading {{done}}/{{total}} ({{percent}}%)",
+    "uploadsBatchHeader": "Uploads ({{done}}/{{total}})",
+    "moreItems": "+{{count}} more items in queue"
   }
 }

@@ -58,7 +58,8 @@
       "description": "Selecciona un canal privado de Telegram diferente para usar para los archivos de TeleDrive.",
       "warning": "<strong>Advertencia:</strong> cambiar el canal de almacenamiento restablece la caché local. TeleDrive buscará un manifiesto existente en el canal seleccionado o creará uno nuevo.",
       "cancel": "Cancelar",
-      "confirm": "Confirmar"
+      "confirm": "Confirmar",
+      "selectDescription": "Elige uno de tus canales donde eres administrador o introduce un ID para compartir archivos entre cuentas."
     },
     "toasts": {
       "channelIdCopied": "ID del canal copiado al portapapeles",
@@ -68,7 +69,22 @@
       "disconnected": "Cuenta de Telegram desconectada con éxito.",
       "disconnectFailed": "Error al desconectar la cuenta.",
       "channelReset": "Canal de almacenamiento restablecido. Reinicia la aplicación para volver a asignarlo.",
-      "channelResetFailed": "Error al restablecer el canal de almacenamiento."
+      "channelResetFailed": "Error al restablecer el canal de almacenamiento.",
+      "transfersInProgress": "Espera a que terminen las transferencias o copias activas antes de cambiar de cuenta.",
+      "switchedAccount": "Cambiado a {{account}}",
+      "switchFailed": "No se pudo cambiar de cuenta de Telegram.",
+      "switchedAfterSignOut": "Sesión cerrada; cambiado a {{account}}",
+      "removedAccount": "Eliminada {{account}}"
+    },
+    "accounts": {
+      "title": "Cuentas conectadas",
+      "description": "Añade varias cuentas de Telegram y cambia entre sus unidades con un solo clic.",
+      "add": "Añadir cuenta",
+      "switch": "Cambiar",
+      "switching": "Cambiando…",
+      "remove": "Quitar cuenta",
+      "removeShort": "Quitar",
+      "sharedChannelTip": "Para compartir una unidad entre dos cuentas (p. ej. usar una cuenta Premium para subidas de 4 GB y otra normal para navegar), haz ambas cuentas administradoras del mismo canal y vincúlalo con Cambiar canal."
     }
   },
   "backup": {
@@ -447,6 +463,41 @@
       "startMinimizedEnabled": "TeleDrive se iniciará minimizado en la bandeja del sistema.",
       "startMinimizedDisabled": "TeleDrive abrirá la ventana principal al iniciarse.",
       "startMinimizedFailed": "No se pudo actualizar la preferencia de ventana inicial."
+    },
+    "android": {
+      "description": "Mantén las subidas, descargas y copias de seguridad activas de forma fiable en segundo plano.",
+      "cardTitle": "Transferencias en segundo plano y batería",
+      "cardDescription": "Android puede pausar las transferencias al cambiar de app o bloquear la pantalla salvo que actives el modo de batería sin restricciones.",
+      "batteryTitle": "Actividad en segundo plano sin restricciones",
+      "batteryDescription": "Exime a TeleDrive del ahorro de energía (Doze) para que subidas, descargas y copias sigan con la pantalla apagada.",
+      "statusUnrestricted": "Sin restricciones",
+      "statusOptimized": "Optimizada",
+      "allowUnrestricted": "Permitir sin restricciones",
+      "notificationsTitle": "Notificaciones de transferencia del sistema",
+      "notificationsDescription": "Muestra el progreso de subidas y descargas en la barra de notificaciones de Android y mantiene la sincronización activa.",
+      "enableNotifications": "Activar notificaciones",
+      "batteryGrantedToast": "La ejecución en segundo plano sin restricciones ya está activada.",
+      "batterySettingsOpened": "Permite que TeleDrive funcione en segundo plano sin restricciones de batería.",
+      "callout": "<strong>Servicio en primer plano:</strong> Las subidas, descargas y copias activas se ejecutan en un servicio nativo de Android con bloqueo de Wi-Fi y CPU para continuar incluso al cambiar de app o apagar la pantalla."
+    },
+    "notifications": {
+      "title": "Notificaciones del sistema",
+      "sectionDescription": "Configura las notificaciones del sistema para transferencias y copias de seguridad.",
+      "description": "Recibe notificaciones nativas en Windows, macOS, Linux, Android e iOS al terminar transferencias o copias.",
+      "statusAllowed": "Permitidas",
+      "statusBlocked": "Bloqueadas",
+      "statusUnsupported": "No disponible",
+      "statusPrompt": "Permiso necesario",
+      "allowBtn": "Permitir notificaciones",
+      "testBtn": "Probar notificación",
+      "enabledTitle": "Alertas de transferencias y copias",
+      "enabledDescription": "Envía una alerta del sistema cuando terminen o fallen subidas, descargas o copias automáticas.",
+      "backgroundOnlyTitle": "Solo notificar en segundo plano",
+      "backgroundOnlyDescription": "Omite avisos del sistema mientras TeleDrive está abierto y en primer plano.",
+      "testBody": "Las notificaciones del sistema están activas en este dispositivo.",
+      "testSent": "Notificación de prueba enviada a tu dispositivo.",
+      "testFailed": "No se pudo enviar la notificación. Revisa los permisos del sistema.",
+      "permissionDeniedToast": "Las notificaciones están bloqueadas en los ajustes del sistema."
     }
   },
   "network": {

@@ -12,7 +12,7 @@ import bigInt from "big-integer";
 import { Buffer } from "buffer";
 import { invoke } from "@tauri-apps/api/core";
 import { withTimeout } from "../storage/metadataStore";
-import { withTelegramRetry } from "./rateLimit";
+import { shouldThrottleOnRetry, withTelegramRetry } from "./rateLimit";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex } from "@noble/hashes/utils";
 import i18n from "@/i18n";
@@ -40,6 +40,29 @@ export const PREMIUM_MAX_FILE_PARTS = 8000; // ~4,000 MiB (3.91 GiB) Telegram Pr
 export const SAFE_FREE_SEGMENT_BYTES = 1_900 * 1024 * 1024;
 export const SAFE_PREMIUM_SEGMENT_BYTES = 3_800 * 1024 * 1024;
 export const DEFAULT_BIG_PART_CONCURRENCY = 4;
+export const CLEAN_ACKS_FOR_CONCURRENCY_RECOVERY = 12;
+
+export function nextConcurrencyAfterFlood(current: number): number {
+  return Math.max(1, Math.floor(current / 2));
+}
+
+export function nextConcurrencyAfterCleanAck(
+  current: number,
+  target: number,
+  cleanAcksSinceDrop: number
+): { concurrency: number; cleanAcksSinceDrop: number } {
+  if (current >= target) {
+    return { concurrency: current, cleanAcksSinceDrop: 0 };
+  }
+  const nextClean = cleanAcksSinceDrop + 1;
+  if (nextClean >= CLEAN_ACKS_FOR_CONCURRENCY_RECOVERY) {
+    return {
+      concurrency: Math.min(target, current + 1),
+      cleanAcksSinceDrop: 0,
+    };
+  }
+  return { concurrency: current, cleanAcksSinceDrop: nextClean };
+}
 
 export interface PlannedSegment {
   index: number;
@@ -72,7 +95,7 @@ export function planFileSegments(
 }
 
 const CHUNK_SIZE = UPLOAD_CHUNK_SIZE;
-const CHUNK_TIMEOUT_MS = 20_000;
+export const CHUNK_TIMEOUT_MS = 60_000;
 const SENDFILE_TIMEOUT_MS = 90_000;
 const PREMIUM_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -430,7 +453,9 @@ export async function uploadFileToTelegram(
         : bigInt(Math.floor(Math.random() * 1e15));
       const resumeFromPart = canResume ? activeCheckpoint!.completedParts : 0;
 
-      let partConcurrency = segTotalParts > 1 ? DEFAULT_BIG_PART_CONCURRENCY : 1;
+      const targetConcurrency = segTotalParts > 1 ? DEFAULT_BIG_PART_CONCURRENCY : 1;
+      let partConcurrency = targetConcurrency;
+      let cleanAcksSinceDrop = 0;
       let wireSentBytes = 0;
       let abortedError: any = null;
       const inFlight = new Set<Promise<void>>();
@@ -460,6 +485,7 @@ export async function uploadFileToTelegram(
         if (abortedError) return;
 
         const chunkLabel = `${isBigSeg ? "SaveBigFilePart" : "SaveFilePart"}(${partIndex}/${segTotalParts})`;
+        let retriedThisPart = false;
         let task!: Promise<void>;
         task = (async () => {
           await withTelegramRetry(
@@ -487,8 +513,10 @@ export async function uploadFileToTelegram(
             chunkLabel,
             5,
             (e) => {
-              if (e.floodSeconds !== null && partConcurrency > 1) {
-                partConcurrency = 1;
+              retriedThisPart = true;
+              if (shouldThrottleOnRetry(e) && partConcurrency > 1) {
+                partConcurrency = nextConcurrencyAfterFlood(partConcurrency);
+                cleanAcksSinceDrop = 0;
               }
               onRetry?.({
                 ...e,
@@ -496,6 +524,16 @@ export async function uploadFileToTelegram(
               });
             }
           );
+
+          if (!retriedThisPart) {
+            const recovered = nextConcurrencyAfterCleanAck(
+              partConcurrency,
+              targetConcurrency,
+              cleanAcksSinceDrop
+            );
+            partConcurrency = recovered.concurrency;
+            cleanAcksSinceDrop = recovered.cleanAcksSinceDrop;
+          }
 
           wireSentBytes += wireBytes.length;
           ackedParts.add(partIndex);
@@ -617,7 +655,7 @@ export async function uploadFileToTelegram(
             md5Checksum: "",
           });
 
-      const caption =
+      const rawCaption =
         i === 0
           ? `teledrive_file:${JSON.stringify({
               folder: folderPath,
@@ -629,6 +667,9 @@ export async function uploadFileToTelegram(
               seg: i,
               totalSegs,
             })}`;
+      // Telegram caps document captions at 1024 chars; extremely deep nested paths still
+      // preserve their full hierarchy in TeleDrive's encrypted/chunked index manifest.
+      const caption = rawCaption.length <= 1024 ? rawCaption : undefined;
 
       const finalizeLabel = "client.sendFile";
       const thumbFile =

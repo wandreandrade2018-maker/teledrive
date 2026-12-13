@@ -112,12 +112,12 @@ export default function AboutSection() {
   };
 
   return (
-    <div className="space-y-6 select-none max-w-3xl">
-      <div>
-        <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+    <div className="space-y-6 select-none">
+      <div className="space-y-1">
+        <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#E3E3E3]">
           {t("about.title")}
-        </h3>
-        <p className="text-sm text-[#444746] dark:text-[#C4C7C5] mt-1">
+        </h2>
+        <p className="text-sm text-[#444746] dark:text-[#C4C7C5]">
           {t("about.description")}
         </p>
       </div>
@@ -128,7 +128,7 @@ export default function AboutSection() {
           <img
             src="/teledrive.png"
             alt={t("about.logoAlt")}
-            className="h-12 w-12 object-contain rounded-2xl shrink-0 border border-slate-200/80 dark:border-white/[0.06] p-0.5 bg-white dark:bg-[#060709]"
+            className="h-12 w-12 object-contain rounded-2xl shrink-0 border border-slate-200/80 dark:border-white/[0.06] p-1.5 bg-white dark:bg-[#060709]"
           />
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">

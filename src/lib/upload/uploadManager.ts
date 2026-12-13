@@ -16,13 +16,14 @@ import {
   loadIndex,
   reconstructMissingFolders,
 } from "../storage/metadataStore";
+import { normalizeFolderFullPath, normalizeFolderPath } from "../utils";
 import { getClient } from "../telegram/client";
+import { shouldThrottleOnRetry } from "../telegram/rateLimit";
 import {
   isHashedUploadResult,
   uploadFileToTelegram,
 } from "../telegram/uploader";
 import { TeleFile, UploadItem } from "../types";
-import { normalizeFolderPath } from "../utils";
 import {
   joinVirtualFolderPath,
   resolveRelativeUploadFolder,
@@ -194,8 +195,10 @@ async function commitUploadedFileToStore(channelId: string, newFile: TeleFile): 
 }
 
 export const SMALL_UPLOAD_BATCH_MAX_BYTES = 2 * 1024 * 1024;
+export const BIG_UPLOAD_SERIAL_BYTES = 10 * 1024 * 1024;
 export const MAX_CONCURRENT_SMALL_UPLOADS = 4;
 export const MAX_CONCURRENT_LARGE_UPLOADS = 2;
+export const MAX_CONCURRENT_BIG_UPLOADS = 1;
 
 let isProcessing = false;
 let queueRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -203,8 +206,11 @@ let floodBackoffUntilMs = 0;
 
 /**
  * Resolves the safe active upload slot ceiling based on item sizes and recent
- * Telegram rate-limit backoff: small-file batches (< 2 MiB) can overlap 4 RPC
- * pipelines, whereas large multi-part files stay capped at 2 to avoid FLOOD_WAIT.
+ * Telegram rate-limit / congestion backoff:
+ * - Very large files (>= 10 MiB, SaveBigFilePart) serialize at 1 so per-file
+ *   4-part pipelining doesn't saturate the single MTProto socket with 8 chunks.
+ * - Medium files (2-10 MiB) or backoff windows cap at 2.
+ * - Small-file batches (< 2 MiB) overlap up to 4 uploads.
  */
 export function resolveMaxConcurrentUploads(
   uploadingItems: Pick<UploadItem, "size">[],
@@ -212,6 +218,13 @@ export function resolveMaxConcurrentUploads(
   backoffUntilMs: number,
   nowMs = Date.now()
 ): number {
+  const nextPending = pendingItems[0];
+  const hasBigActive = uploadingItems.some(
+    (item) => (item.size || 0) >= BIG_UPLOAD_SERIAL_BYTES
+  );
+  if (hasBigActive || (nextPending && (nextPending.size || 0) >= BIG_UPLOAD_SERIAL_BYTES)) {
+    return MAX_CONCURRENT_BIG_UPLOADS;
+  }
   if (nowMs < backoffUntilMs) {
     return MAX_CONCURRENT_LARGE_UPLOADS;
   }
@@ -221,7 +234,6 @@ export function resolveMaxConcurrentUploads(
   if (hasLargeActive) {
     return MAX_CONCURRENT_LARGE_UPLOADS;
   }
-  const nextPending = pendingItems[0];
   if (nextPending && (nextPending.size || 0) >= SMALL_UPLOAD_BATCH_MAX_BYTES) {
     return MAX_CONCURRENT_LARGE_UPLOADS;
   }
@@ -316,9 +328,11 @@ export async function processQueue(): Promise<void> {
     const rawCandidates = pendingItems.slice(0, openSlots);
     const itemsToStart: typeof pendingItems = [];
     for (const candidate of rawCandidates) {
+      const candidateSize = candidate.size || 0;
+      const inFlightCount = uploadingItems.length + itemsToStart.length;
       if (
-        (candidate.size || 0) >= SMALL_UPLOAD_BATCH_MAX_BYTES &&
-        uploadingItems.length + itemsToStart.length >= MAX_CONCURRENT_LARGE_UPLOADS
+        (candidateSize >= BIG_UPLOAD_SERIAL_BYTES && inFlightCount >= MAX_CONCURRENT_BIG_UPLOADS) ||
+        (candidateSize >= SMALL_UPLOAD_BATCH_MAX_BYTES && inFlightCount >= MAX_CONCURRENT_LARGE_UPLOADS)
       ) {
         break;
       }
@@ -454,10 +468,14 @@ export async function processQueue(): Promise<void> {
             }
           }
 
-          // Do not upload plaintext image/video thumbnails when E2EE mode is active.
+          // Do not upload plaintext image/video thumbnails when E2EE mode is active,
+          // and cap thumbnail generation at 3s so backgrounded WebView media decode never stalls upload start.
           const thumbBytes =
             !shouldEncrypt && !clonedZeroByte && fileSource instanceof File
-              ? await generateUploadThumbnail(fileSource, item.name, mimeType).catch(() => null)
+              ? await Promise.race([
+                  generateUploadThumbnail(fileSource, item.name, mimeType).catch(() => null),
+                  new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+                ])
               : null;
 
           if (!clonedZeroByte) {
@@ -521,7 +539,7 @@ export async function processQueue(): Promise<void> {
                 }
               },
               (retryEvent) => {
-                if (retryEvent.floodSeconds) {
+                if (shouldThrottleOnRetry(retryEvent)) {
                   floodBackoffUntilMs = Math.max(
                     floodBackoffUntilMs,
                     Date.now() + Math.max(retryEvent.waitMs, 30_000)
@@ -650,7 +668,7 @@ export async function processQueue(): Promise<void> {
 // flushIndexQueue / scheduleIndexFlush pipeline here.
 
 /**
- * Reset a failed upload item back to `pending` and kick the queue.
+ * Resets a failed upload item back to `pending` and kicks the queue.
  * Keeps the original File/path reference so no re-picking is required.
  */
 export function retryUploadItem(itemId: string): boolean {
@@ -670,6 +688,132 @@ export function retryUploadItem(itemId: string): boolean {
     void processQueue();
   }, 50);
   return true;
+}
+
+/**
+ * Resets all failed upload items in the active batch back to `pending` and restarts the queue.
+ */
+export function retryAllFailedUploads(): number {
+  let retried = 0;
+  useFileStore.setState((state) => {
+    const nextQueue = state.uploadQueue.map((item) => {
+      if (item.status !== "error") return item;
+      retried++;
+      return {
+        ...item,
+        status: "pending" as const,
+        progress: 0,
+        error: undefined,
+        speed: undefined,
+        eta: undefined,
+        uploadedBytes: 0,
+      };
+    });
+    return retried > 0 ? { uploadQueue: nextQueue } : state;
+  });
+  if (retried > 0) {
+    setTimeout(() => {
+      void processQueue();
+    }, 50);
+  }
+  return retried;
+}
+
+export interface NativeCollectedUploadFile {
+  abs_path: string;
+  name: string;
+  size: number;
+  relative_path?: string | null;
+}
+
+export interface NativeCollectedUploadResult {
+  files: NativeCollectedUploadFile[];
+  empty_folder_paths: string[];
+  skipped_errors: Array<{ path: string; code: string }>;
+  truncated: boolean;
+}
+
+/**
+ * Walks native OS files/folders via Rust (`collect_upload_paths`), creates empty
+ * dropped subfolders, and queues all discovered files for streaming upload.
+ */
+export async function enqueueNativePathsForUpload(
+  paths: string[],
+  baseFolderOverride?: string
+): Promise<void> {
+  if (!paths || paths.length === 0) return;
+
+  let scanToastId: string | number | undefined;
+  const scanToastTimer = setTimeout(() => {
+    scanToastId = toast.loading(
+      i18n.t("messages:upload.scanningFolders", {
+        defaultValue: "Scanning dropped folders…",
+      })
+    );
+  }, 450);
+
+  let collected: NativeCollectedUploadResult;
+  try {
+    collected = await invoke<NativeCollectedUploadResult>("collect_upload_paths", {
+      paths,
+    });
+  } catch (err) {
+    clearTimeout(scanToastTimer);
+    if (scanToastId !== undefined) toast.dismiss(scanToastId);
+    logger.error("[uploadManager] Native path scan failed:", err);
+    toast.error(
+      i18n.t("messages:upload.scanFailed", {
+        defaultValue: "Could not read dropped files or folders.",
+      })
+    );
+    return;
+  }
+
+  clearTimeout(scanToastTimer);
+  if (scanToastId !== undefined) toast.dismiss(scanToastId);
+
+  if (collected.empty_folder_paths.length > 0) {
+    await ensureDroppedEmptyFolders(
+      collected.empty_folder_paths,
+      baseFolderOverride
+    ).catch((err) => {
+      logger.warn("[uploadManager] Failed to create empty folders:", err);
+    });
+  }
+
+  if (collected.files.length > 0) {
+    const entries: UploadQueueEntry[] = collected.files.map((f) => ({
+      name: f.name,
+      size: f.size,
+      path: f.abs_path,
+      type: getMimeFromExtension(f.name),
+      relativePath: f.relative_path ?? undefined,
+    }));
+    addFilesToUploadQueue(entries, baseFolderOverride);
+  } else if (collected.empty_folder_paths.length === 0) {
+    toast.info(
+      i18n.t("messages:upload.nothingToUpload", {
+        defaultValue: "No uploadable files or folders found.",
+      })
+    );
+  }
+
+  if (collected.skipped_errors.length > 0) {
+    toast.warning(
+      i18n.t("messages:upload.skippedUnreadable", {
+        count: collected.skipped_errors.length,
+        defaultValue: `Skipped ${collected.skipped_errors.length} unreadable item(s).`,
+      })
+    );
+  }
+
+  if (collected.truncated) {
+    toast.warning(
+      i18n.t("messages:upload.folderTruncated", {
+        defaultValue: "Large folder tree reached the maximum scan limit; some entries were skipped.",
+      })
+    );
+  }
 }
 
 type UploadQueueInput =
@@ -719,6 +863,12 @@ export async function ensureDroppedEmptyFolders(
       .catch(() => {})
       .then(async () => {
         const currentFiles = useFileStore.getState().files;
+        const existingFolderPaths = new Set<string>();
+        for (const f of currentFiles) {
+          if (f.mime === "inode/directory" || f.mime === "application/x-directory") {
+            existingFolderPaths.add(normalizeFolderFullPath(f.folderPath, f.name));
+          }
+        }
         let nextFiles = [...currentFiles];
         let mutated = false;
 
@@ -729,7 +879,11 @@ export async function ensureDroppedEmptyFolders(
           let curParent = "/";
           for (const seg of segments) {
             const candidateFull = curParent === "/" ? `/${seg}` : `${curParent}/${seg}`;
-            if (findFoldersByPath(nextFiles, candidateFull).length === 0) {
+            if (
+              !existingFolderPaths.has(candidateFull) &&
+              findFoldersByPath(nextFiles, candidateFull).length === 0
+            ) {
+              existingFolderPaths.add(candidateFull);
               nextFiles.push({
                 id: folderIdForPath(candidateFull),
                 name: seg,
@@ -766,11 +920,12 @@ export function addFilesToUploadQueue(
   files: UploadQueueEntry[],
   baseFolderOverride?: string
 ) {
-  const { addToQueue, currentFolder } = useFileStore.getState();
+  const { addManyToQueue, currentFolder } = useFileStore.getState();
   const baseFolder = normalizeFolderPath(baseFolderOverride ?? currentFolder);
-  let addedCount = 0;
+  const queuedItems: UploadItem[] = [];
+  const emptyNames: string[] = [];
 
-  files.forEach((entry) => {
+  for (const entry of files) {
     const rawFile: UploadQueueInput = isWrappedUploadEntry(entry)
       ? entry.file
       : entry;
@@ -783,29 +938,42 @@ export function addFilesToUploadQueue(
       baseFolder,
       explicitRel || webkitRel
     );
+    const normalizedName = rawFile.name ? rawFile.name.normalize("NFC") : rawFile.name;
 
     if (rawFile.size === 0) {
-      toast.error(i18n.t("messages:upload.emptyFile", { name: rawFile.name }), {
-        duration: 4000,
-      });
-      return;
+      emptyNames.push(normalizedName || "file");
+      continue;
     }
 
-    const uploadItem: UploadItem = {
+    queuedItems.push({
       id: Math.random().toString(36).substring(2, 11),
-      name: rawFile.name,
+      name: normalizedName,
       size: rawFile.size,
       progress: 0,
       status: "pending",
       file: rawFile,
       folderPath: destinationFolder,
-    };
-    addToQueue(uploadItem);
-    addedCount++;
-  });
+    });
+  }
 
-  // Trigger processor shortly after if we actually added items
-  if (addedCount > 0) {
+  if (emptyNames.length === 1) {
+    toast.error(i18n.t("messages:upload.emptyFile", { name: emptyNames[0] }), {
+      duration: 4000,
+    });
+  } else if (emptyNames.length > 1) {
+    toast.error(
+      i18n.t("messages:upload.emptyFilesSkipped", {
+        count: emptyNames.length,
+        name: emptyNames[0],
+        defaultValue: `${emptyNames.length} empty (0-byte) files were skipped (Telegram does not accept 0-byte files).`,
+      }),
+      { duration: 5000 }
+    );
+  }
+
+  if (queuedItems.length > 0) {
+    addManyToQueue(queuedItems);
+    // Trigger processor shortly after batch enqueue completes
     setTimeout(() => {
       void processQueue();
     }, 50);

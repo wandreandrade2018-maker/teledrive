@@ -58,7 +58,8 @@
       "description": "Wählen Sie einen anderen privaten Telegram-Kanal zur Verwendung für TeleDrive-Dateien aus.",
       "warning": "<strong>Warnung:</strong> Beim Wechseln der Speicherkanäle wird der lokale Cache zurückgesetzt. TeleDrive sucht im ausgewählten Kanal nach einem vorhandenen Manifest oder erstellt ein neues.",
       "cancel": "Stornieren",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "selectDescription": "Wähle einen deiner Admin-Kanäle oder gib eine Kanal-ID ein, um Dateien kontübergreifend zu teilen."
     },
     "toasts": {
       "channelIdCopied": "Kanal-ID in die Zwischenablage kopiert",
@@ -68,7 +69,22 @@
       "disconnected": "Telegram-Konto erfolgreich getrennt.",
       "disconnectFailed": "Konto konnte nicht getrennt werden.",
       "channelReset": "Speicherkanal zurückgesetzt. Starten Sie die App neu, um ihn neu zuzuordnen.",
-      "channelResetFailed": "Der Speicherkanal konnte nicht zurückgesetzt werden."
+      "channelResetFailed": "Der Speicherkanal konnte nicht zurückgesetzt werden.",
+      "transfersInProgress": "Warte, bis aktive Uploads, Downloads oder Backups abgeschlossen sind.",
+      "switchedAccount": "Gewechselt zu {{account}}",
+      "switchFailed": "Telegram-Konto konnte nicht gewechselt werden.",
+      "switchedAfterSignOut": "Abgemeldet und zu {{account}} gewechselt",
+      "removedAccount": "{{account}} entfernt"
+    },
+    "accounts": {
+      "title": "Angemeldete Konten",
+      "description": "Füge mehrere Telegram-Konten hinzu und wechsle mit einem Klick zwischen ihren Speichern.",
+      "add": "Konto hinzufügen",
+      "switch": "Wechseln",
+      "switching": "Wechsle…",
+      "remove": "Konto entfernen",
+      "removeShort": "Entfernen",
+      "sharedChannelTip": "Um einen Kanal gemeinsam zu nutzen (z. B. ein Premium-Konto für 4-GB-Uploads), mache beide Konten zu Administratoren desselben Kanals und verbinde ihn über Kanal wechseln."
     }
   },
   "backup": {
@@ -423,6 +439,41 @@
       "startMinimizedEnabled": "TeleDrive startet ab sofort minimiert im Infobereich.",
       "startMinimizedDisabled": "TeleDrive öffnet beim Start wieder das Hauptfenster.",
       "startMinimizedFailed": "Startfenster-Einstellung konnte nicht aktualisiert werden."
+    },
+    "android": {
+      "description": "Halte Uploads, Downloads und Geräte-Backups zuverlässig im Hintergrund aktiv.",
+      "cardTitle": "Hintergrundtransfers & Akku",
+      "cardDescription": "Android pausiert Netzwerktransfers beim App-Wechsel oder Sperrbildschirm, sofern der Akkuverbrauch nicht uneingeschränkt erlaubt ist.",
+      "batteryTitle": "Uneingeschränkte Hintergrundaktivität",
+      "batteryDescription": "Nimmt TeleDrive von Android Doze aus, damit große Uploads, Downloads und Backups bei ausgeschaltetem Bildschirm weiterlaufen.",
+      "statusUnrestricted": "Uneingeschränkt",
+      "statusOptimized": "Akku-optimiert",
+      "allowUnrestricted": "Uneingeschränkt erlauben",
+      "notificationsTitle": "System-Transferbenachrichtigungen",
+      "notificationsDescription": "Zeigt Live-Fortschritt in der Android-Benachrichtigungsleiste und hält den Hintergrund-Sync aktiv.",
+      "enableNotifications": "Benachrichtigungen aktivieren",
+      "batteryGrantedToast": "Uneingeschränkte Hintergrundausführung ist bereits aktiv.",
+      "batterySettingsOpened": "Erlaube TeleDrive die Ausführung im Hintergrund ohne Akkubeschränkung.",
+      "callout": "<strong>Vordergrund-Transferdienst:</strong> Aktive Transfers und Backups nutzen einen nativen Android-Vordergrunddienst mit WLAN- und CPU-Sperren, damit alles beim App-Wechsel oder Sperren weiterläuft."
+    },
+    "notifications": {
+      "title": "Systembenachrichtigungen",
+      "sectionDescription": "Konfiguriere Systembenachrichtigungen für Transfers und Backups.",
+      "description": "Erhalte native Benachrichtigungen unter Windows, macOS, Linux, Android und iOS nach Abschluss von Transfers oder Backups.",
+      "statusAllowed": "Erlaubt",
+      "statusBlocked": "Blockiert",
+      "statusUnsupported": "Nicht verfügbar",
+      "statusPrompt": "Berechtigung nötig",
+      "allowBtn": "Benachrichtigungen erlauben",
+      "testBtn": "Testbenachrichtigung",
+      "enabledTitle": "Transfer- & Backup-Hinweise",
+      "enabledDescription": "Sendet eine Systemmeldung, wenn Uploads, Downloads oder geplante Backups abgeschlossen sind oder fehlschlagen.",
+      "backgroundOnlyTitle": "Nur im Hintergrund benachrichtigen",
+      "backgroundOnlyDescription": "Unterdrückt Systembanner, solange TeleDrive geöffnet und fokussiert ist.",
+      "testBody": "Systembenachrichtigungen sind auf diesem Gerät aktiv.",
+      "testSent": "Testbenachrichtigung an dein Gerät gesendet.",
+      "testFailed": "Testbenachrichtigung konnte nicht gesendet werden. Prüfe die Systemberechtigungen.",
+      "permissionDeniedToast": "Benachrichtigungen sind in den Systemeinstellungen blockiert."
     }
   },
   "network": {

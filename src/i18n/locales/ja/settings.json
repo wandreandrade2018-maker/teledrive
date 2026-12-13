@@ -58,7 +58,8 @@
       "description": "TeleDrive ファイルに使用する別のプライベート Telegram チャネルを選択します。",
       "warning": "<strong>警告:</strong> ストレージ チャネルを切り替えると、ローカル キャッシュがリセットされます。 TeleDrive は、選択したチャネルで既存のマニフェストを検索するか、新しいマニフェストを作成します。",
       "cancel": "キャンセル",
-      "confirm": "確認する"
+      "confirm": "確認する",
+      "selectDescription": "管理者権限のあるTelegramチャンネルを選ぶか、共有用のチャンネルIDを入力してください。"
     },
     "toasts": {
       "channelIdCopied": "チャンネル ID がクリップボードにコピーされました",
@@ -68,7 +69,22 @@
       "disconnected": "Telegram アカウントが正常に切断されました。",
       "disconnectFailed": "アカウントの切断に失敗しました。",
       "channelReset": "ストレージチャンネルがリセットされました。アプリを再起動して再マッピングします。",
-      "channelResetFailed": "ストレージチャネルのリセットに失敗しました。"
+      "channelResetFailed": "ストレージチャネルのリセットに失敗しました。",
+      "transfersInProgress": "進行中のアップロード・ダウンロード・バックアップが完了してから切り替えてください。",
+      "switchedAccount": "{{account}} に切り替えました",
+      "switchFailed": "Telegramアカウントの切り替えに失敗しました。",
+      "switchedAfterSignOut": "サインアウトして {{account}} に切り替えました",
+      "removedAccount": "{{account}} を削除しました"
+    },
+    "accounts": {
+      "title": "ログイン済みアカウント",
+      "description": "複数のTelegramアカウントを追加し、ワンクリックでアカウントとドライブを切り替えます。",
+      "add": "アカウント追加",
+      "switch": "切り替え",
+      "switching": "切り替え中…",
+      "remove": "アカウントを削除",
+      "removeShort": "削除",
+      "sharedChannelTip": "2つのアカウントで同じチャンネルを共有する場合（例：4 GBアップロード用のPremiumアカウントと通常アカウント）、両方を同じチャンネルの管理者にしてチャンネルをリンクしてください。"
     }
   },
   "backup": {
@@ -423,6 +439,41 @@
       "startMinimizedEnabled": "次回からシステムトレイに最小化して起動します。",
       "startMinimizedDisabled": "次回から起動時にメインウィンドウを表示します。",
       "startMinimizedFailed": "起動ウィンドウ設定を更新できませんでした。"
+    },
+    "android": {
+      "description": "アップロード、ダウンロード、デバイスバックアップをバックグラウンドで安定して継続します。",
+      "cardTitle": "バックグラウンド転送とバッテリー",
+      "cardDescription": "バッテリーの制限なしが有効でない場合、アプリ切り替えや画面ロック時にAndroidが通信を停止することがあります。",
+      "batteryTitle": "バックグラウンド実行の制限なし",
+      "batteryDescription": "画面オフ時でも大容量アップロード・ダウンロード・バックアップが継続するようDozeから除外します。",
+      "statusUnrestricted": "制限なし",
+      "statusOptimized": "バッテリー最適化済み",
+      "allowUnrestricted": "制限なしを許可",
+      "notificationsTitle": "システム転送通知",
+      "notificationsDescription": "Android通知バーにリアルタイムの進捗を表示し、バックグラウンド同期を維持します。",
+      "enableNotifications": "通知を有効にする",
+      "batteryGrantedToast": "バックグラウンド制限なしはすでに有効です。",
+      "batterySettingsOpened": "バッテリー制限なしでTeleDriveのバックグラウンド実行を許可してください。",
+      "callout": "<strong>フォアグラウンド転送サービス：</strong> 実行中の転送とバックアップはWi-Fi・CPUロック付きのAndroidフォアグラウンドサービスで動作し、画面ロック中も継続します。"
+    },
+    "notifications": {
+      "title": "システム通知",
+      "sectionDescription": "転送とデバイスバックアップのシステム通知を設定します。",
+      "description": "Windows、macOS、Linux、Android、iOSで転送やバックアップの完了・エラーをOSネイティブ通知で受け取ります。",
+      "statusAllowed": "許可済み",
+      "statusBlocked": "ブロック済み",
+      "statusUnsupported": "利用不可",
+      "statusPrompt": "許可が必要",
+      "allowBtn": "通知を許可",
+      "testBtn": "テスト通知",
+      "enabledTitle": "転送とバックアップの通知",
+      "enabledDescription": "アップロード、ダウンロード、自動バックアップが完了または失敗したときにOS通知を送信します。",
+      "backgroundOnlyTitle": "バックグラウンド時のみ通知",
+      "backgroundOnlyDescription": "TeleDriveが開いてフォーカスされているときはシステムバナーをスキップします。",
+      "testBody": "このデバイスでシステム通知が有効です。",
+      "testSent": "テスト通知を送信しました。",
+      "testFailed": "テスト通知を送信できませんでした。OSの通知設定を確認してください。",
+      "permissionDeniedToast": "システム設定で通知がブロックされています。"
     }
   },
   "network": {

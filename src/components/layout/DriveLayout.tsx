@@ -16,14 +16,15 @@ import {
   RefreshCw,
   Cloud,
   Shield,
-  Upload,
   Sun,
   Moon,
   ChevronLeft,
+  FolderUp,
 } from "lucide-react";
 import { DriveSidebar } from "./DriveSidebar";
 import { NewActionButton } from "./NewActionButton";
 import { useAuthStore } from "@/stores/authStore";
+import { formatAccountInitials, formatAccountLabel } from "@/lib/telegram/accounts";
 import { useUIStore } from "@/stores/uiStore";
 import { useFileStore } from "@/stores/fileStore";
 import { useFileActions } from "@/hooks/useFileActions";
@@ -39,8 +40,10 @@ import { bootstrapTeleDrive, retryIndexNow } from "@/lib/telegram/bootstrap";
 import { isBackupItem } from "@/lib/backup/visibility";
 import { triggerFilePicker, triggerFolderPicker } from "@/lib/upload/fileSelector";
 import { collectDroppedFilesAndFolders } from "@/lib/upload/droppedFiles";
+import { isTauriRuntime } from "@/lib/runtime/bridge";
 import {
   addFilesToUploadQueue,
+  enqueueNativePathsForUpload,
   ensureDroppedEmptyFolders,
 } from "@/lib/upload/uploadManager";
 import { UploadProgressPanel } from "@/components/upload/UploadProgressPanel";
@@ -211,6 +214,9 @@ export default function DriveLayout() {
   const appLockEnabled = useAppLockStore((s) => s.enabled);
   const lockNow = useAppLockStore((s) => s.lockNow);
   const phoneNumber = useAuthStore((state) => state.phoneNumber);
+  const activeAccountId = useAuthStore((state) => state.activeAccountId);
+  const displayName = useAuthStore((state) => state.displayName);
+  const username = useAuthStore((state) => state.username);
   const modKey = useMemo(() => getModKey(), []);
   
   const {
@@ -369,6 +375,17 @@ export default function DriveLayout() {
     e.dataTransfer.dropEffect = isInternalDrag ? "move" : "copy";
   };
 
+  const dropBaseFolderOverride = useMemo(
+    () =>
+      location.pathname === "/drive/my-drive" ||
+      location.pathname.startsWith("/drive/folder/")
+        ? undefined
+        : "/",
+    [location.pathname]
+  );
+  const dropBaseFolderRef = useRef<string | undefined>(dropBaseFolderOverride);
+  dropBaseFolderRef.current = dropBaseFolderOverride;
+
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -378,16 +395,67 @@ export default function DriveLayout() {
     // Capture webkitGetAsEntry synchronously before any await clears DataTransferItemList.
     const dropPromise = collectDroppedFilesAndFolders(e.dataTransfer);
     const { files: droppedFiles, emptyFolderPaths } = await dropPromise;
+    const baseOverride = dropBaseFolderRef.current;
 
     if (emptyFolderPaths.length > 0) {
-      await ensureDroppedEmptyFolders(emptyFolderPaths).catch((err) => {
+      await ensureDroppedEmptyFolders(emptyFolderPaths, baseOverride).catch((err) => {
         logger.warn("[DnD] Failed to create empty dropped folders:", err);
       });
     }
     if (droppedFiles.length > 0) {
-      addFilesToUploadQueue(droppedFiles);
+      addFilesToUploadQueue(droppedFiles, baseOverride);
     }
   };
+
+  // Native desktop drag-and-drop via Tauri window events (`dragDropEnabled: true`).
+  // Essential on Windows WebView2 where HTML5 DataTransfer often leaves dropped
+  // Explorer folders empty or omits nested directories.
+  useEffect(() => {
+    if (!isTauriRuntime() || isMobile) return;
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    void import("@tauri-apps/api/window")
+      .then(({ getCurrentWindow }) =>
+        getCurrentWindow().onDragDropEvent((event) => {
+          if (cancelled) return;
+          const payload = event.payload;
+          if (payload.type === "enter" || payload.type === "over") {
+            setIsDragging(true);
+            return;
+          }
+          if (payload.type === "leave") {
+            setIsDragging(false);
+            return;
+          }
+          if (payload.type === "drop") {
+            setIsDragging(false);
+            dragCounter.current = 0;
+            if (Array.isArray(payload.paths) && payload.paths.length > 0) {
+              void enqueueNativePathsForUpload(
+                payload.paths,
+                dropBaseFolderRef.current
+              );
+            }
+          }
+        })
+      )
+      .then((fn) => {
+        if (cancelled) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch((err) => {
+        logger.debug("[DnD] Native window dragDrop listener unavailable:", err);
+      });
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [isMobile]);
 
 
   useEffect(() => {
@@ -571,15 +639,28 @@ export default function DriveLayout() {
   // Razorpay webhook succeeds and `plan` flips from FREE → PRO.
   const isPro = useIsPro();
 
-  // Extract phone initials (e.g. "+91 9876..." -> "+9")
-  const getInitials = (phone: string | null) => {
-    if (!phone) return "TD";
-    const cleaned = phone.replace(/[^0-9+]/g, "");
-    if (cleaned.startsWith("+")) {
-      return cleaned.slice(0, 2);
-    }
-    return cleaned.slice(0, 2).toUpperCase() || "TD";
-  };
+  const accountInitials = useMemo(
+    () =>
+      formatAccountInitials({
+        displayName,
+        username,
+        phone: phoneNumber || "",
+      }),
+    [displayName, username, phoneNumber]
+  );
+
+  const accountLabel = useMemo(
+    () =>
+      phoneNumber || displayName || username
+        ? formatAccountLabel({
+            id: activeAccountId || phoneNumber || "account",
+            displayName: displayName ?? undefined,
+            username: username ?? undefined,
+            phone: phoneNumber || "",
+          })
+        : t("header.settings"),
+    [activeAccountId, displayName, username, phoneNumber, t]
+  );
 
   const { archivedCount, starredCount, trashCount, totalCount, backupCount } = useMemo(() => {
     let archived = 0;
@@ -691,9 +772,11 @@ export default function DriveLayout() {
       <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#edf2fc]/90 dark:bg-surface/90 backdrop-blur-sm border-2 border-dashed border-[#0b57d0] m-4 rounded-3xl animate-in fade-in zoom-in-95 duration-200 select-none pointer-events-none">
           <div className="flex flex-col items-center gap-4 text-[#0b57d0] dark:text-[#a8c7fa]">
             <div className="p-5 rounded-full bg-white dark:bg-card shadow-lg border border-slate-200/80 dark:border-white/[0.04] transition-transform duration-300 scale-105">
-              <Upload className="h-10 w-10 text-[#0b57d0] dark:text-[#a8c7fa]" />
+              <FolderUp className="h-10 w-10 text-[#0b57d0] dark:text-[#a8c7fa]" />
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-[#1f1f1f] dark:text-[#e3e3e3]">{t("dropOverlay.title")}</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-[#1f1f1f] dark:text-[#e3e3e3]">
+              {t("dropOverlay.titleWithFolders", "Drop files or folders to upload")}
+            </h2>
             <p className="text-sm font-medium text-[#444746] dark:text-[#c4c7c5]">{t("dropOverlay.description")}</p>
           </div>
         </div>
@@ -740,7 +823,7 @@ export default function DriveLayout() {
                         <img
                           src="/teledrive.png"
                           alt={t("logoAlt")}
-                          className="h-8 w-8 object-contain rounded-xl shadow-xs"
+                          className="h-8 w-8 object-contain shrink-0"
                         />
                         <span className="text-xl font-bold tracking-tight text-foreground">
                           TeleDrive
@@ -795,9 +878,10 @@ export default function DriveLayout() {
                 <Avatar
                   className="h-8.5 w-8.5 border border-border cursor-pointer active:scale-95 transition-all shrink-0 mr-0.5"
                   onClick={() => navigate("/settings")}
+                  title={accountLabel}
                 >
                   <AvatarFallback className="bg-gradient-to-tr from-[#0b57d0] to-[#1a73e8] text-white font-semibold text-[11px] select-none">
-                    {getInitials(phoneNumber)}
+                    {accountInitials}
                   </AvatarFallback>
                 </Avatar>
               </div>
@@ -806,13 +890,13 @@ export default function DriveLayout() {
         </header>
       ) : (
         /* Desktop & Tablet Topbar */
-        <header className="relative z-40 flex items-center justify-between pl-[var(--safe-area-left,0px)] pr-[max(0.75rem,var(--safe-area-right,0px))] lg:pr-[max(1rem,var(--safe-area-right,0px))] h-[calc(4rem+var(--safe-area-top,0px))] pt-[var(--safe-area-top,0px)] shrink-0 bg-background border-b md:border-b-0 border-slate-200/60 dark:border-white/[0.08] select-none">
-          <div className="md:w-[var(--sidebar-width)] px-4 flex items-center shrink-0 min-w-0">
-            <Link to="/drive/my-drive" className="flex items-center gap-2.5 group">
+        <header className="relative z-40 grid grid-cols-[minmax(var(--sidebar-width),1fr)_minmax(0,42rem)_minmax(var(--sidebar-width),1fr)] items-center gap-3 pl-[var(--safe-area-left,0px)] pr-[var(--safe-area-right,0px)] h-[calc(4rem+var(--safe-area-top,0px))] pt-[var(--safe-area-top,0px)] shrink-0 bg-background border-b md:border-b-0 border-slate-200/60 dark:border-white/[0.08] select-none">
+          <div className="px-4 flex items-center min-w-0">
+            <Link to="/drive/my-drive" className="flex items-center gap-2.5 group shrink-0">
               <img
                 src="/teledrive.png"
                 alt={t("logoAlt")}
-                className="h-8 w-8 object-contain rounded-lg shadow-xs shrink-0 transition-transform duration-200 group-hover:scale-105"
+                className="h-8 w-8 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
               />
               <span className="hidden sm:inline-block text-xl font-semibold tracking-tight text-foreground">
                 TeleDrive
@@ -820,13 +904,11 @@ export default function DriveLayout() {
             </Link>
           </div>
 
-          <div className="flex-1 min-w-0 pr-3 md:pr-4 flex items-center">
-            <div className="w-full max-w-2xl">
-              <SearchBar />
-            </div>
+          <div className="w-full min-w-0">
+            <SearchBar />
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="pr-3 lg:pr-4 flex items-center justify-end gap-2 lg:gap-2.5 min-w-0">
             <IndexQueuePill />
 
             <Button
@@ -863,11 +945,12 @@ export default function DriveLayout() {
             </Button>
 
             <Avatar
-              className="h-9 w-9 border border-border cursor-pointer hover:opacity-90 transition-opacity outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+              className="h-9 w-9 border border-border cursor-pointer hover:opacity-90 transition-opacity outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background shrink-0"
               onClick={() => navigate("/settings")}
+              title={accountLabel}
             >
               <AvatarFallback className="bg-gradient-to-tr from-[#0b57d0] to-[#1a73e8] text-white font-semibold text-xs select-none">
-                {getInitials(phoneNumber)}
+                {accountInitials}
               </AvatarFallback>
             </Avatar>
           </div>

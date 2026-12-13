@@ -58,7 +58,8 @@
       "description": "Select a different private Telegram channel to use for TeleDrive files.",
       "warning": "<strong>Warning:</strong> Switching storage channels resets the local cache. TeleDrive will look for an existing manifest in the selected channel or create a new one.",
       "cancel": "Cancel",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "selectDescription": "Pick one of your Telegram admin channels or enter a channel ID to share files across accounts."
     },
     "toasts": {
       "channelIdCopied": "Channel ID copied to clipboard",
@@ -68,7 +69,22 @@
       "disconnected": "Disconnected Telegram account successfully.",
       "disconnectFailed": "Failed to disconnect account.",
       "channelReset": "Storage channel reset. Restart the app to re-map it.",
-      "channelResetFailed": "Failed to reset storage channel."
+      "channelResetFailed": "Failed to reset storage channel.",
+      "transfersInProgress": "Wait for active uploads, downloads, or backups to finish before switching accounts.",
+      "switchedAccount": "Switched to {{account}}",
+      "switchFailed": "Could not switch Telegram account.",
+      "switchedAfterSignOut": "Signed out and switched to {{account}}",
+      "removedAccount": "Removed {{account}}"
+    },
+    "accounts": {
+      "title": "Signed-In Accounts",
+      "description": "Add multiple Telegram accounts and switch between their storage channels with one click.",
+      "add": "Add Account",
+      "switch": "Switch",
+      "switching": "Switching…",
+      "remove": "Remove account",
+      "removeShort": "Remove",
+      "sharedChannelTip": "To share one drive across two accounts (e.g. using a Premium account for 4 GB uploads and another account for browsing), make both accounts administrators of the same Telegram channel and bind it via Switch Channel."
     }
   },
   "backup": {
@@ -460,6 +476,41 @@
       "startMinimizedEnabled": "TeleDrive will start minimized in the system tray.",
       "startMinimizedDisabled": "TeleDrive will open the main window on startup.",
       "startMinimizedFailed": "Could not update startup window setting."
+    },
+    "android": {
+      "description": "Keep uploads, downloads, and device backups running reliably in the background.",
+      "cardTitle": "Background Transfers & Battery",
+      "cardDescription": "Android may pause network transfers when switching apps or locking the screen unless unrestricted battery mode is enabled.",
+      "batteryTitle": "Unrestricted background activity",
+      "batteryDescription": "Exempt TeleDrive from Android Doze so large uploads, downloads, and backups continue while the screen is off.",
+      "statusUnrestricted": "Unrestricted",
+      "statusOptimized": "Battery optimized",
+      "allowUnrestricted": "Allow unrestricted",
+      "notificationsTitle": "System transfer notifications",
+      "notificationsDescription": "Show live upload and download progress in the Android notification bar and keep background sync active.",
+      "enableNotifications": "Enable notifications",
+      "batteryGrantedToast": "Unrestricted background execution is already enabled.",
+      "batterySettingsOpened": "Allow TeleDrive to run in the background without battery restrictions.",
+      "callout": "<strong>Foreground Transfer Service:</strong> Active uploads, downloads, and backups run inside a native Android foreground service with Wi-Fi and CPU locks so transfers keep going even when you switch apps or lock your phone."
+    },
+    "notifications": {
+      "title": "System Notifications",
+      "sectionDescription": "Configure system notifications for transfers and device backups.",
+      "description": "Receive native OS notifications across Windows, macOS, Linux, Android, and iOS when transfers or backups finish.",
+      "statusAllowed": "Allowed",
+      "statusBlocked": "Blocked",
+      "statusUnsupported": "Unavailable",
+      "statusPrompt": "Permission needed",
+      "allowBtn": "Allow notifications",
+      "testBtn": "Test notification",
+      "enabledTitle": "Transfer & backup alerts",
+      "enabledDescription": "Send a native OS alert when uploads, downloads, or scheduled backups finish or encounter errors.",
+      "backgroundOnlyTitle": "Only notify when in background",
+      "backgroundOnlyDescription": "Skip system banners while TeleDrive is open and focused so in-app progress stays quiet.",
+      "testBody": "System notifications are active on this device.",
+      "testSent": "Test notification sent to your device.",
+      "testFailed": "Could not send test notification. Check system notification permissions.",
+      "permissionDeniedToast": "Notifications are blocked in your system settings."
     }
   },
   "network": {

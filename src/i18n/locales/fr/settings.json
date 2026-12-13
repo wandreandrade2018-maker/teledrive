@@ -58,7 +58,8 @@
       "description": "Sélectionnez un autre canal privé Telegram à utiliser pour les fichiers TeleDrive.",
       "warning": "<strong>Attention :</strong> Le changement de canal réinitialise le cache local. TeleDrive recherchera un manifeste existant ou en créera un nouveau.",
       "cancel": "Annuler",
-      "confirm": "Confirmer"
+      "confirm": "Confirmer",
+      "selectDescription": "Sélectionnez un canal dont vous êtes administrateur ou saisissez un ID de canal partagé."
     },
     "toasts": {
       "channelIdCopied": "Identifiant du canal copié dans le presse-papiers",
@@ -68,7 +69,22 @@
       "disconnected": "Compte Telegram déconnecté avec succès.",
       "disconnectFailed": "Échec de la déconnexion du compte.",
       "channelReset": "Canal de stockage réinitialisé. Redémarrez l'application.",
-      "channelResetFailed": "Échec de la réinitialisation du canal de stockage."
+      "channelResetFailed": "Échec de la réinitialisation du canal de stockage.",
+      "transfersInProgress": "Attendez la fin des transferts ou sauvegardes en cours avant de changer de compte.",
+      "switchedAccount": "Basculé vers {{account}}",
+      "switchFailed": "Impossible de changer de compte Telegram.",
+      "switchedAfterSignOut": "Déconnecté et basculé vers {{account}}",
+      "removedAccount": "{{account}} retiré"
+    },
+    "accounts": {
+      "title": "Comptes connectés",
+      "description": "Ajoutez plusieurs comptes Telegram et basculez entre leurs espaces en un clic.",
+      "add": "Ajouter un compte",
+      "switch": "Basculer",
+      "switching": "Changement…",
+      "remove": "Retirer le compte",
+      "removeShort": "Retirer",
+      "sharedChannelTip": "Pour partager un canal entre deux comptes (ex. un compte Premium pour les envois 4 Go), nommez les deux comptes administrateurs du même canal puis liez-le via Changer de canal."
     }
   },
   "backup": {
@@ -468,6 +484,41 @@
       "startMinimizedEnabled": "TeleDrive démarrera réduit dans la zone de notification.",
       "startMinimizedDisabled": "TeleDrive affichera la fenêtre principale au démarrage.",
       "startMinimizedFailed": "Impossible de mettre à jour l'option de fenêtre au démarrage."
+    },
+    "android": {
+      "description": "Gardez les envois, téléchargements et sauvegardes actifs de manière fiable en arrière-plan.",
+      "cardTitle": "Transferts en arrière-plan et batterie",
+      "cardDescription": "Android peut interrompre les transferts lors du changement d’application ou du verrouillage d’écran sans mode batterie sans restriction.",
+      "batteryTitle": "Activité en arrière-plan sans restriction",
+      "batteryDescription": "Exclut TeleDrive du mode Doze d’Android afin que les transferts et sauvegardes continuent écran éteint.",
+      "statusUnrestricted": "Sans restriction",
+      "statusOptimized": "Batterie optimisée",
+      "allowUnrestricted": "Autoriser sans restriction",
+      "notificationsTitle": "Notifications système des transferts",
+      "notificationsDescription": "Affiche la progression en direct dans la barre de notifications Android et maintient la synchronisation active.",
+      "enableNotifications": "Activer les notifications",
+      "batteryGrantedToast": "L’exécution en arrière-plan sans restriction est déjà activée.",
+      "batterySettingsOpened": "Autorisez TeleDrive à fonctionner en arrière-plan sans restriction de batterie.",
+      "callout": "<strong>Service de transfert au premier plan :</strong> Les transferts et sauvegardes actifs utilisent un service natif Android avec verrous Wi-Fi et CPU pour continuer même écran verrouillé."
+    },
+    "notifications": {
+      "title": "Notifications système",
+      "sectionDescription": "Configurez les notifications système pour les transferts et sauvegardes.",
+      "description": "Recevez des notifications natives sous Windows, macOS, Linux, Android et iOS à la fin des transferts ou sauvegardes.",
+      "statusAllowed": "Autorisées",
+      "statusBlocked": "Bloquées",
+      "statusUnsupported": "Indisponible",
+      "statusPrompt": "Autorisation requise",
+      "allowBtn": "Autoriser les notifications",
+      "testBtn": "Tester la notification",
+      "enabledTitle": "Alertes de transfert et sauvegarde",
+      "enabledDescription": "Envoie une alerte système lorsque les envois, téléchargements ou sauvegardes se terminent ou échouent.",
+      "backgroundOnlyTitle": "Notifier uniquement en arrière-plan",
+      "backgroundOnlyDescription": "Ignore les bannières système lorsque TeleDrive est ouvert et au premier plan.",
+      "testBody": "Les notifications système sont actives sur cet appareil.",
+      "testSent": "Notification de test envoyée sur votre appareil.",
+      "testFailed": "Impossible d’envoyer la notification de test. Vérifiez les permissions système.",
+      "permissionDeniedToast": "Les notifications sont bloquées dans les réglages système."
     }
   },
   "network": {
